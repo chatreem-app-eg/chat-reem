@@ -1,0 +1,65 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة تحكم شات ريم</title><link rel="icon" href="/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet"><link rel="stylesheet" href="/style.css">
+<style>
+body{height:auto;min-height:100vh}#root{height:auto}
+.wrap{display:flex;min-height:100vh}
+.nav{width:240px;background:linear-gradient(180deg,#2d0b63,#5b1fa8 70%,#a02bd0);color:#fff;padding:18px 12px;position:sticky;top:0;height:100vh;flex:none}
+.nav .lg{display:flex;align-items:center;gap:10px;padding:0 6px 16px;font-weight:900;font-size:17px}.nav .lg img{width:42px;border-radius:12px}
+.nav button{display:flex;gap:10px;width:100%;background:none;color:#fff;padding:11px 12px;border-radius:12px;margin-bottom:4px;font-weight:700;text-align:right}
+.nav button.on,.nav button:hover{background:#ffffff26}
+.cont{flex:1;padding:24px;min-width:0}
+h2{margin-bottom:16px;font-size:22px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:20px}
+.c{background:#fff;border-radius:18px;padding:16px;box-shadow:0 4px 14px #4a159014}
+.c b{display:block;font-size:30px;background:var(--g);-webkit-background-clip:text;color:transparent}.c span{color:var(--mut);font-size:13px}
+.box{background:#fff;border-radius:18px;padding:16px;box-shadow:0 4px 14px #4a159014;margin-bottom:18px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:9px 8px;text-align:right;border-bottom:1px solid #f0e8fa;white-space:nowrap}th{color:var(--mut);font-size:12px}
+.tag{padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;background:#efe3ff;color:#5b1fa8}.tag.r{background:#ffe0eb;color:#c3134f}.tag.g{background:#d9f7ea;color:#0a7a50}
+.bars{display:flex;align-items:flex-end;gap:6px;height:150px}.bars div{flex:1;background:var(--g);border-radius:8px 8px 0 0;position:relative;min-height:3px}.bars span{position:absolute;top:-18px;width:100%;text-align:center;font-size:11px}
+.bars i{position:absolute;bottom:-20px;width:100%;text-align:center;font-size:11px;font-style:normal;color:var(--mut)}
+.row{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}.row input,.row select{max-width:300px}
+.mm{padding:8px 10px;border-bottom:1px solid #f3ecfb;display:flex;gap:10px;align-items:flex-start}.mm .tx{flex:1;word-break:break-word}.mm small{color:var(--mut)}
+.mm.del .tx{text-decoration:line-through;opacity:.5}
+.login{max-width:360px;margin:12vh auto}
+@media(max-width:800px){.wrap{flex-direction:column}.nav{width:100%;height:auto;position:static;display:flex;flex-wrap:wrap;gap:4px}.nav .lg{width:100%}.nav button{width:auto}}
+</style></head><body><div id="root"></div>
+<script>
+const $=(s,e=document)=>e.querySelector(s),root=$('#root');
+const api=async(p,b)=>{const r=await fetch(p,{method:b?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(localStorage.atok||'')},body:b&&JSON.stringify(b)});const j=await r.json();if(!r.ok)throw new Error(j.error);return j};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dt=t=>t?new Date(t).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'}):'-';
+const FL=x=>x.id=='general'?x.flag:`<img src="https://flagcdn.com/w40/${x.id}.png" alt="" style="width:28px;border-radius:4px;vertical-align:middle">`;
+let page=location.hash.slice(1)||'stats',ws;
+function login(){root.innerHTML=`<div class="login card"><div class="logo"><img src="/icon-192.png"><h1>لوحة التحكم</h1><p>CHAT REEM | شات ريم · المدير فقط</p></div><form class="f" id="f"><input id="n" placeholder="اسم المدير"><input id="p" type="password" placeholder="كلمة المرور"><div class="err" id="e"></div><button class="btn">دخول</button></form></div>`;
+ $('#f').onsubmit=async e=>{e.preventDefault();try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('#n').value,password:$('#p').value})});const j=await r.json();if(!r.ok)throw new Error(j.error);if(j.user.role!='admin')throw new Error('هذا الحساب ليس مديراً');localStorage.atok=j.token;shell()}catch(x){$('#e').textContent=x.message}}}
+const NAV=[['stats','📊','الإحصائيات'],['users','👥','المستخدمون'],['rooms','🏠','الغرف'],['dms','🔒','المحادثات الخاصة'],['msgs','💬','كل الرسائل'],['reports','🚩','البلاغات'],['me','⚙️','حسابي']];
+async function shell(){try{await api('/api/admin/stats')}catch{return login()}
+ root.innerHTML=`<div class="wrap"><nav class="nav"><div class="lg"><img src="/icon-192.png"><span>لوحة شات ريم</span></div>${NAV.map(n=>`<button data-p="${n[0]}">${n[1]} ${n[2]}</button>`).join('')}<button id="lo">🚪 خروج</button><button onclick="location='/'">↩ التطبيق</button></nav><div class="cont" id="c"></div></div>`;
+ document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{page=b.dataset.p;location.hash=page;draw()});
+ $('#lo').onclick=()=>{localStorage.removeItem('atok');login()};draw()}
+async function draw(){document.querySelectorAll('[data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p==page));const c=$('#c');await V[page](c)}
+const V={
+async stats(c){const s=await api('/api/admin/stats');const mx=Math.max(1,...s.perDay.map(d=>d.n)),mr=Math.max(1,...s.perRoom.map(d=>d.n));
+ c.innerHTML=`<h2>الإحصائيات</h2><div class="cards">${[['المستخدمون',s.users],['متصل الآن',s.online],['رسائل اليوم',s.messages24h],['كل الرسائل',s.messages],['محادثات خاصة',s.dms],['بلاغات مفتوحة',s.openReports],['محظورون',s.banned],['جدد (24 ساعة)',s.newUsers24h]].map(x=>`<div class="c"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('')}</div>
+ <div class="box"><h3>الرسائل آخر 7 أيام</h3><br><br><div class="bars" style="margin-bottom:26px">${s.perDay.map(d=>`<div style="height:${d.n/mx*100}%"><span>${d.n}</span><i>${d.d}</i></div>`).join('')||'<span style="color:#999">لا توجد بيانات بعد</span>'}</div></div>
+ <div class="box"><h3>الرسائل لكل غرفة</h3><br><table>${s.perRoom.map(r=>`<tr><td>${FL(r)} ${esc(r.name_ar)}</td><td style="width:70%"><div style="height:12px;border-radius:9px;background:var(--g);width:${Math.max(2,r.n/mr*100)}%"></div></td><td>${r.n}</td></tr>`).join('')}</table></div>`},
+async users(c,q=''){const j=await api('/api/admin/users?q='+encodeURIComponent(q));
+ c.innerHTML=`<h2>المستخدمون</h2><div class="row"><input id="q" placeholder="بحث بالاسم" value="${esc(q)}"></div><div class="box"><table><tr><th>#</th><th>الاسم</th><th>العمر</th><th>الدور</th><th>الحالة</th><th>رسائل</th><th>التسجيل</th><th>آخر ظهور</th><th>إجراءات</th></tr>
+ ${j.users.map(u=>`<tr><td>${u.id}</td><td><b>${esc(u.name)}</b></td><td>${u.age}</td><td><span class="tag">${{admin:'مدير',mod:'مشرف',user:'عضو'}[u.role]}</span></td><td>${u.banned?'<span class="tag r">محظور</span>':u.muted?'<span class="tag r">مكتوم</span>':u.online?'<span class="tag g">متصل</span>':'<span class="tag">غير متصل</span>'}</td><td>${u.msgs}</td><td>${dt(u.created)}</td><td>${dt(u.last_seen)}</td>
+ <td>${u.role=='admin'?'':`${u.banned?`<button class="btn sm green" data-a="unban" data-i="${u.id}">فك الحظر</button>`:`<button class="btn sm red" data-a="ban" data-i="${u.id}">حظر</button>`} <button class="btn sm gray" data-a="${u.muted?'unmute':'mute'}" data-i="${u.id}">${u.muted?'إلغاء الكتم':'كتم'}</button> <button class="btn sm" data-a="${u.role=='mod'?'unmod':'mod'}" data-i="${u.id}">${u.role=='mod'?'إزالة الإشراف':'ترقية لمشرف'}</button> <button class="btn sm red" data-a="delete" data-i="${u.id}">حذف</button>`}</td></tr>`).join('')}</table></div>`;
+ $('#q').onchange=e=>V.users(c,e.target.value);
+ c.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{const a=b.dataset.a;let reason;if(a=='ban'){reason=prompt('سبب الحظر (اختياري)');if(reason===null)return}else if(a=='delete'&&!confirm('حذف الحساب نهائياً؟'))return;try{await api('/api/admin/user',{id:+b.dataset.i,action:a,reason});V.users(c,q)}catch(x){alert(x.message)}})},
+async rooms(c){const j=await api('/api/admin/rooms');c.innerHTML=`<h2>الغرف (العامة وغرف الدول)</h2><div class="box"><table><tr><th>الغرفة</th><th>النوع</th><th>الرسائل</th><th>الحالة</th><th></th></tr>${j.rooms.map(r=>`<tr><td>${FL(r)} <b>${esc(r.name_ar)}</b> <small>${esc(r.name_en)}</small></td><td>${r.kind=='public'?'عامة':'دولة'}</td><td>${r.n}</td><td>${r.locked?'<span class="tag r">مقفلة</span>':'<span class="tag g">مفتوحة</span>'}</td><td><button class="btn sm" data-v="${r.id}">عرض الرسائل</button> <button class="btn sm gray" data-l="${r.id}" data-s="${r.locked?0:1}">${r.locked?'فتح':'قفل'}</button></td></tr>`).join('')}</table></div><div id="vw"></div>`;
+ c.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>show(b.dataset.v,$('#vw')));c.querySelectorAll('[data-l]').forEach(b=>b.onclick=async()=>{await api('/api/admin/room',{id:b.dataset.l,locked:+b.dataset.s});V.rooms(c)})},
+async dms(c){const j=await api('/api/admin/dms');c.innerHTML=`<h2>المحادثات الخاصة بين المستخدمين</h2><div class="box"><table><tr><th>الطرفان</th><th>الرسائل</th><th>آخر رسالة</th><th></th></tr>${j.dms.map(d=>`<tr><td><b>${esc(d.a)}</b> ↔ <b>${esc(d.b)}</b></td><td>${d.n}</td><td>${dt(d.last)}</td><td><button class="btn sm" data-v="${d.room}">عرض المحادثة</button></td></tr>`).join('')||'<tr><td>لا توجد محادثات خاصة بعد</td></tr>'}</table></div><div id="vw"></div>`;
+ c.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>show(b.dataset.v,$('#vw')))},
+async msgs(c,q=''){const j=await api('/api/admin/messages?q='+encodeURIComponent(q));c.innerHTML=`<h2>كل الرسائل</h2><div class="row"><input id="q" placeholder="بحث في نص الرسائل" value="${esc(q)}"></div><div class="box">${list(j.messages,true)}</div>`;$('#q').onchange=e=>V.msgs(c,e.target.value);bind(c,()=>V.msgs(c,q))},
+async reports(c){const j=await api('/api/admin/reports');c.innerHTML=`<h2>البلاغات</h2><div class="box"><table><tr><th>الحالة</th><th>المُبلِّغ</th><th>صاحب الرسالة</th><th>الرسالة</th><th>السبب</th><th>الوقت</th><th></th></tr>${j.reports.map(r=>`<tr><td>${r.status=='open'?'<span class="tag r">مفتوح</span>':'<span class="tag g">مغلق</span>'}</td><td>${esc(r.reporter)}</td><td>${esc(r.author)}</td><td style="white-space:normal;max-width:260px">${esc(r.text)}</td><td>${esc(r.reason)}</td><td>${dt(r.ts)}</td><td>${r.status=='open'?`<button class="btn sm green" data-c="${r.id}">إغلاق</button> `:''}<button class="btn sm red" data-d="${r.message_id}">حذف الرسالة</button> <button class="btn sm gray" data-b="${r.author_id}">حظر الكاتب</button></td></tr>`).join('')||'<tr><td>لا توجد بلاغات</td></tr>'}</table></div>`;
+ c.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{await api('/api/admin/report',{id:+b.dataset.c});V.reports(c)});c.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{await api('/api/admin/delete-message',{id:+b.dataset.d});V.reports(c)});c.querySelectorAll('[data-b]').forEach(b=>b.onclick=async()=>{try{await api('/api/admin/user',{id:+b.dataset.b,action:'ban',reason:'بلاغ'});alert('تم الحظر')}catch(x){alert(x.message)}})},
+async me(c){c.innerHTML=`<h2>حسابي</h2><div class="box" style="max-width:380px"><form class="f" id="f"><input id="p" type="password" placeholder="كلمة مرور جديدة (6 أحرف على الأقل)"><div class="err" id="e"></div><button class="btn">تغيير كلمة المرور</button></form></div>`;$('#f').onsubmit=async e=>{e.preventDefault();try{await api('/api/password',{password:$('#p').value});$('#e').style.color='green';$('#e').textContent='تم التغيير'}catch(x){$('#e').textContent=x.message}}}};
+function list(ms,showRoom){return ms.map(m=>`<div class="mm ${m.deleted?'del':''}"><div class="tx"><b>${esc(m.user.name)}</b> ${showRoom?`<span class="tag">${esc(m.room.startsWith('dm:')?'خاص':m.room)}</span>`:''} <small>${dt(m.ts)}</small><div>${esc(m.text)}</div></div>${m.deleted?'':`<button class="btn sm red" data-d="${m.id}">حذف</button>`}</div>`).join('')||'<div class="empty">لا توجد رسائل</div>'}
+function bind(c,re){c.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{await api('/api/admin/delete-message',{id:+b.dataset.d});re()})}
+async function show(room,el){const j=await api('/api/admin/messages?room='+encodeURIComponent(room));el.innerHTML=`<div class="box"><h3>الرسائل: ${esc(room.startsWith('dm:')?'محادثة خاصة':room)}</h3>${list(j.messages.reverse(),false)}</div>`;bind(el,()=>show(room,el));el.scrollIntoView({behavior:'smooth'})}
+localStorage.atok?shell():login();
+</script></body></html>

@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: chat-reem
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: ADMIN_CLAIM
+        value: "1"

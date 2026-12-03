@@ -1,0 +1,78 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CHAT REEM | شات ريم</title><meta name="theme-color" content="#5b1fa8">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png"><link rel="apple-touch-icon" href="/icon-180.png">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet"><link rel="stylesheet" href="/style.css"></head><body>
+<div id="root"></div>
+<script>
+const $=(s,e=document)=>e.querySelector(s), root=$('#root');
+const api=async(p,o={})=>{const r=await fetch(p,{method:o.body?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(localStorage.tok||'')},body:o.body&&JSON.stringify(o.body)});const j=await r.json();if(!r.ok){const e=new Error(j.error||'خطأ');e.status=r.status;throw e}return j};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FL=x=>x.id=='general'?x.flag:`<img src="https://flagcdn.com/w40/${x.id}.png" alt="" style="width:28px;border-radius:4px;vertical-align:middle">`;
+let me,rooms=[],dms=[],cur=null,ws,mode='login';
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
+function authView(){
+ root.innerHTML=`<div class="auth"><div class="card"><div class="logo"><img src="/icon-192.png" alt=""><h1>CHAT REEM | شات ريم</h1><p>صدفة تجمعنا.. وحكاية لا تنتهي</p></div>
+ <div class="tabs"><button id="tl" class="${mode=='login'?'on':''}">تسجيل الدخول</button><button id="tr" class="${mode=='reg'?'on':''}">حساب جديد</button></div>
+ <form class="f" id="fm"><input id="nm" placeholder="الاسم" autocomplete="username" maxlength="20" required>
+ <input id="pw" type="password" placeholder="كلمة المرور" autocomplete="${mode=='login'?'current-password':'new-password'}" required>
+ ${mode=='reg'?`<input id="ag" type="number" inputmode="numeric" placeholder="العمر (18 سنة فأكثر)" min="18" max="99" required>
+ <label class="chk"><input type="checkbox" id="agree"><span>أوافق على الشروط، وأؤكد أن عمري 18 سنة أو أكثر.</span></label>`:''}
+ <div class="notice"><span>🛡️</span><span><b>الإدارة تدير الموقع والتطبيق بالكامل للأمان</b>، وقد تراجع الإدارة الرسائل (العامة والخاصة) لحماية المستخدمين.</span></div>
+ <div class="err" id="er"></div><button class="btn">${mode=='login'?'دخول':'إنشاء الحساب'}</button></form></div></div>`;
+ $('#tl').onclick=()=>{mode='login';authView()};$('#tr').onclick=()=>{mode='reg';authView()};
+ $('#fm').onsubmit=async e=>{e.preventDefault();try{const b={name:$('#nm').value,password:$('#pw').value};if(mode=='reg'){b.age=$('#ag').value;b.agree=$('#agree').checked}
+  const j=await api('/api/'+(mode=='login'?'login':'register'),{body:b});localStorage.tok=j.token;me=j.user;start()}catch(x){$('#er').textContent=x.message}};
+}
+async function start(){
+ try{me=(await api('/api/me')).user}catch{return authView()}
+ await loadLists();
+ root.innerHTML=`<div class="app" id="app"><aside class="side"><div class="top"><img src="/icon-192.png"><b>شات ريم<small>مرحباً ${esc(me.name)}</small></b>${me.role=='admin'?'<a href="/admin" style="color:#fff;font-size:13px">لوحة التحكم</a>':''}<button class="btn sm gray" id="out">خروج</button></div>
+ <div class="search"><input id="q" placeholder="🔍 ابحث عن مستخدم لمراسلته"></div><div class="list" id="list"></div></aside>
+ <section class="main"><div class="head"><button class="back" id="bk">›</button><span id="ttl"></span></div><div class="msgs" id="ms"></div>
+ <form class="comp" id="cf"><input id="tx" placeholder="اكتب رسالتك..." autocomplete="off" maxlength="1000"><button>➤</button></form></section></div>`;
+ $('#out').onclick=()=>{localStorage.removeItem('tok');ws&&ws.close();authView()};
+ $('#bk').onclick=()=>{$('#app').classList.remove('chat')};
+ $('#q').oninput=async e=>{const v=e.target.value.trim();if(!v)return drawList();const j=await api('/api/users?q='+encodeURIComponent(v));
+   $('#list').innerHTML='<div class="sec">نتائج البحث</div>'+j.users.map(u=>`<button class="item" data-u="${u.id}" data-n="${esc(u.name)}"><span class="fl">👤</span><span class="t">${esc(u.name)}<small>${u.online?'متصل الآن':'غير متصل'}</small></span></button>`).join('')||'';
+   document.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>openDm(+b.dataset.u,b.dataset.n))};
+ $('#cf').onsubmit=e=>{e.preventDefault();const t=$('#tx').value.trim();if(!t||!cur)return;ws.send(JSON.stringify({type:'msg',room:cur,text:t}));$('#tx').value=''};
+ connect();drawList();openRoom('general',true);
+}
+async function loadLists(){rooms=(await api('/api/rooms')).rooms;dms=(await api('/api/dms')).dms}
+function drawList(){
+ const r=x=>`<button class="item ${cur==x.id?'on':''}" data-r="${x.id}"><span class="fl">${FL(x)}</span><span class="t">${esc(x.name)}<small>${x.online} متصل</small></span>${x.online?'<span class="dot"></span>':''}</button>`;
+ $('#list').innerHTML=`<div class="sec">الشاشة الرئيسية</div>${r(rooms[0])}<div class="sec">غرف الدول العربية</div>${rooms.slice(1).map(r).join('')}
+ ${dms.length?'<div class="sec">رسائلي الخاصة</div>'+dms.map(d=>`<button class="item" data-d="${d.room}" data-n="${esc(d.user.name)}"><span class="fl">💬</span><span class="t">${esc(d.user.name)}</span></button>`).join(''):''}`;
+ document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>openRoom(b.dataset.r,true));
+ document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{cur=b.dataset.d;openRoom(cur,true,'💬 '+b.dataset.n)});
+}
+function openDm(id,name){const a=Math.min(id,me.id),b=Math.max(id,me.id);openRoom(`dm:${a}:${b}`,true,'💬 '+name)}
+async function openRoom(id,show,title){
+ cur=id;const rm=rooms.find(x=>x.id==id);$('#ttl').innerHTML=title?esc(title):(rm.id!='general'?FL(rm)+' ':'')+esc((id=='general'?rm.flag+' '+rm.name:'غرفة '+rm.name));
+ if(show)$('#app').classList.add('chat');
+ ws&&ws.readyState==1&&ws.send(JSON.stringify({type:'join',room:id}));
+ const j=await api('/api/messages?room='+encodeURIComponent(id));$('#ms').innerHTML='';
+ if(!j.messages.length)$('#ms').innerHTML='<div class="empty" id="emp">🌟<br>ابدأ الحديث، كن أول من يكتب!</div>';
+ j.messages.forEach(add);scroll();drawList();
+}
+function add(m){
+ if(m.room!=cur)return;const e=$('#emp');e&&e.remove();
+ const mine=m.user.id==me.id,t=new Date(m.ts).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+ const d=document.createElement('div');d.className='m'+(mine?' me':'')+(m.deleted?' del':'');d.id='m'+m.id;
+ d.innerHTML=`<div class="n">${m.user.role=='admin'?'<span class="adm">المدير</span>':''}${esc(m.user.name)}</div><div>${m.deleted?'تم حذف الرسالة بواسطة الإدارة':esc(m.text)}</div><div class="tm"><span>${t}</span>${mine||m.deleted?'':'<span class="rp" title="إبلاغ">🚩 إبلاغ</span>'}</div>`;
+ if(!mine)d.querySelector('.n').onclick=()=>openDm(m.user.id,m.user.name);
+ const rp=d.querySelector('.rp');if(rp)rp.onclick=async()=>{const r=prompt('سبب الإبلاغ؟');if(r!==null){await api('/api/report',{body:{message_id:m.id,reason:r}});alert('تم إرسال البلاغ للإدارة')}};
+ $('#ms').appendChild(d);
+}
+const scroll=()=>{const s=$('#ms');s.scrollTop=s.scrollHeight};
+function connect(){
+ ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://')+location.host+'/ws?token='+localStorage.tok);
+ ws.onopen=()=>{if(cur)ws.send(JSON.stringify({type:'join',room:cur}));dms.forEach(d=>ws.send(JSON.stringify({type:'join',room:d.room})))};
+ ws.onmessage=ev=>{const m=JSON.parse(ev.data);
+  if(m.type=='msg'){if(m.message.room.startsWith('dm:')&&!dms.find(d=>d.room==m.message.room)){loadLists().then(drawList)}add(m.message);scroll()}
+  if(m.type=='deleted'){const e=$('#m'+m.id);if(e){e.classList.add('del');e.children[1].textContent='تم حذف الرسالة بواسطة الإدارة'}}
+  if(m.type=='error'){const d=document.createElement('div');d.className='sys';d.textContent=m.error;$('#ms').appendChild(d);scroll()}};
+ ws.onclose=()=>{if(localStorage.tok&&me)setTimeout(connect,2000)};
+}
+localStorage.tok?start():authView();
+</script></body></html>
